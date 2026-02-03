@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>THE DISASTER | DA NETWORK</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@800&family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
+
+    <style>
+        body { background: #050505; color: #fff; font-family: 'Inter', sans-serif; overflow-x: hidden; }
+        .logo-font { font-family: 'Orbitron', sans-serif; letter-spacing: -1px; }
+        .glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 24px; }
+        .btn-blue { background: linear-gradient(135deg, #0070f3 0%, #00a3ff 100%); box-shadow: 0 8px 20px rgba(0, 112, 243, 0.3); }
+        .active-tab { color: #0070f3; position: relative; }
+        .active-tab::after { content: ''; position: absolute; bottom: -2px; left: 25%; width: 50%; height: 3px; background: #0070f3; border-radius: 10px; }
+    </style>
+</head>
+<body class="max-w-md mx-auto min-h-screen pb-28">
+
+    <header class="p-6 sticky top-0 bg-black/90 backdrop-blur-xl z-50 flex justify-between items-center border-b border-white/5">
+        <div>
+            <h1 class="logo-font text-2xl font-black">THE <span class="text-blue-600">DISASTER</span></h1>
+            <p class="text-[7px] text-zinc-500 tracking-[4px] uppercase font-bold">DA Network Global</p>
+        </div>
+        <div id="authSection">
+            <button onclick="login()" id="loginBtn" class="text-[10px] font-bold border border-blue-500/50 px-4 py-2 rounded-full text-blue-400 hover:bg-blue-500/10 transition">SIGN IN</button>
+            <div id="userInfo" class="hidden flex items-center gap-3">
+                <img id="userImg" class="w-10 h-10 rounded-full border-2 border-blue-600 p-0.5 shadow-lg">
+            </div>
+        </div>
+    </header>
+
+    <main class="px-4 mt-6 space-y-8">
+        <div id="homeView" class="glass p-6 space-y-5">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 bg-red-600 rounded-full animate-ping"></span>
+                <h2 class="text-[10px] font-black text-zinc-400 uppercase tracking-[2px]">Live Broadcast</h2>
+            </div>
+            
+            <div class="space-y-3">
+                <div class="relative">
+                    <input type="text" id="loc" placeholder="Current Location..." class="w-full bg-zinc-900/50 border border-white/5 rounded-2xl p-4 text-sm focus:ring-2 focus:ring-blue-600 outline-none transition">
+                    <button onclick="getGPS()" class="absolute right-4 top-4 text-blue-500 hover:scale-110 transition">📍</button>
+                </div>
+                
+                <textarea id="msg" placeholder="What's happening?" class="w-full bg-zinc-900/50 border border-white/5 rounded-2xl p-4 text-sm focus:ring-2 focus:ring-blue-600 outline-none transition" rows="3"></textarea>
+                
+                <div class="flex gap-3">
+                    <input type="file" id="media" class="hidden" accept="image/*">
+                    <label for="media" class="flex-1 bg-zinc-800/50 py-4 rounded-2xl text-center text-[10px] font-black cursor-pointer hover:bg-zinc-700 transition border border-white/5 uppercase">📸 Add Photo</label>
+                    <button onclick="broadcast()" id="sendBtn" class="btn-blue px-10 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest">Send</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="feedView" class="space-y-6">
+            </div>
+
+        <div id="adminView" class="hidden space-y-6 pb-10">
+            <h3 class="logo-font text-blue-500 text-lg border-b border-blue-500/20 pb-2">Control Panel</h3>
+            <div id="adminList" class="space-y-4"></div>
+        </div>
+    </main>
+
+    <nav class="fixed bottom-6 left-4 right-4 bg-zinc-900/90 backdrop-blur-2xl border border-white/10 p-2 rounded-3xl flex justify-around items-center z-50 shadow-2xl">
+        <button onclick="showPage('home')" id="btnHome" class="flex-1 py-3 text-[10px] font-black uppercase active-tab">Feed</button>
+        <button onclick="checkAdmin()" id="btnAdmin" class="flex-1 py-3 text-[10px] font-black uppercase text-zinc-500">Admin 🔐</button>
+    </nav>
+
+    <script>
+        // *** संतराम जी, यहाँ अपनी असली Firebase डिटेल्स डालें ***
+        const firebaseConfig = {
+            apiKey: "यूँ ही रखें या अपनी डालें", 
+            authDomain: "danetwork-xxxxx.firebaseapp.com",
+            projectId: "danetwork-xxxxx",
+            storageBucket: "danetwork-xxxxx.appspot.com",
+            messagingSenderId: "00000000",
+            appId: "1:000:web:000"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+        const storage = firebase.storage();
+
+        const ADMIN_EMAIL = "pp0656036@gmail.com";
+
+        // Login
+        function login() {
+            const provider = new firebase.auth.GoogleAuthProvider();
+            auth.signInWithPopup(provider).catch(e => alert("Error: " + e.message));
+        }
+
+        auth.onAuthStateChanged(user => {
+            if(user) {
+                document.getElementById('loginBtn').classList.add('hidden');
+                document.getElementById('userInfo').classList.remove('hidden');
+                document.getElementById('userImg').src = user.photoURL;
+                loadFeed();
+            }
+        });
+
+        // GPS
+        function getGPS() {
+            navigator.geolocation.getCurrentPosition(p => {
+                document.getElementById('loc').value = `Loc: ${p.coords.latitude.toFixed(4)}, ${p.coords.longitude.toFixed(4)}`;
+            }, () => alert("GPS Permission Needed"));
+        }
+
+        // Broadcast
+        async function broadcast() {
+            const user = auth.currentUser;
+            if(!user) return alert("Please Sign In first!");
+            
+            const loc = document.getElementById('loc').value;
+            const msg = document.getElementById('msg').value;
+            const file = document.getElementById('media').files[0];
+            const btn = document.getElementById('sendBtn');
+
+            if(!loc || !msg) return alert("Fill all details");
+
+            btn.disabled = true;
+            btn.innerText = "WAIT...";
+
+            let url = "";
+            if(file) {
+                const ref = storage.ref(`news/${Date.now()}`);
+                await ref.put(file);
+                url = await ref.getDownloadURL();
+            }
+
+            await db.collection("reports").add({
+                location: loc, text: msg, image: url,
+                user: user.displayName, email: user.email,
+                time: Date.now(), status: "pending"
+            });
+
+            alert("Posted! Admin will verify soon.");
+            location.reload();
+        }
+
+        // Load Feed
+        function loadFeed() {
+            db.collection("reports").where("status", "==", "approved").orderBy("time", "desc").onSnapshot(snap => {
+                let html = '';
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    html += `
+                    <div class="glass overflow-hidden animate-in fade-in duration-700">
+                        ${d.image ? `<img src="${d.image}" class="w-full h-60 object-cover border-b border-white/5">` : ''}
+                        <div class="p-5">
+                            <div class="flex justify-between items-start mb-3">
+                                <span class="text-blue-500 text-[10px] font-black uppercase tracking-widest">📍 ${d.location}</span>
+                                <span class="text-zinc-600 text-[8px] font-bold">${new Date(d.time).toLocaleTimeString()}</span>
+                            </div>
+                            <p class="text-sm text-zinc-300 leading-relaxed font-medium">${d.text}</p>
+                            <div class="mt-5 pt-4 border-t border-white/5 flex items-center justify-between">
+                                <span class="text-[8px] text-zinc-500 font-bold uppercase tracking-tighter">Verified Source: ${d.user}</span>
+                                <div class="flex gap-2 text-blue-500 text-xs">🚀</div>
+                            </div>
+                        </div>
+                    </div>`;
+                });
+                document.getElementById('feedView').innerHTML = html || '<p class="text-center text-zinc-600 text-xs">No updates yet.</p>';
+            });
+        }
+
+        // Admin Logic
+        function checkAdmin() {
+            const user = auth.currentUser;
+            if(!user || user.email !== ADMIN_EMAIL) {
+                alert("Only Santram Patel can access this!");
+                return;
+            }
+            showPage('admin');
+            loadAdminPanel();
+        }
+
+        function loadAdminPanel() {
+            db.collection("reports").orderBy("time", "desc").onSnapshot(snap => {
+                let html = '';
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    html += `
+                    <div class
